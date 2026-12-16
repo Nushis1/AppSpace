@@ -1,0 +1,79 @@
+# Codemagic CI/CD dla AppSpace.
+# Przed pierwszym buildem w Codemagic:
+#  1. Teams > Integrations > App Store Connect: dodaj klucz API pod nazwą "AppSpace-ASC".
+#  2. Zarejestruj bundle ID pl.appspace.app (lub zmień je w project.yml i tu) i utwórz apkę w App Store Connect.
+#  3. Podpisywanie: Codemagic wygeneruje certyfikat i profil automatycznie (ios_signing).
+
+workflows:
+  pr-check:
+    name: Testy i build (bez podpisu)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - pull_request
+      cancel_previous_builds: true
+    scripts:
+      - name: Zainstaluj XcodeGen
+        script: brew install xcodegen
+      - name: Wygeneruj projekt
+        script: xcodegen generate
+      - name: Uruchom testy na symulatorze
+        script: |
+          set -eo pipefail
+          SIM_ID=$(xcrun simctl list devices available iPhone | grep -m1 -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}')
+          echo "Symulator: $SIM_ID"
+          xcrun simctl boot "$SIM_ID" || true
+          xcodebuild test \
+            -project AppSpace.xcodeproj \
+            -scheme AppSpace \
+            -destination "id=$SIM_ID" \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+    artifacts:
+      - build/TestResults.xcresult
+
+  testflight:
+    name: Release do TestFlight
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: AppSpace-ASC
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: pl.appspace.app
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Zainstaluj XcodeGen
+        script: brew install xcodegen
+      - name: Ustaw numer buildu
+        # Przed generowaniem projektu, więc nie potrzeba agvtool ani VERSIONING_SYSTEM.
+        script: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml
+          grep CURRENT_PROJECT_VERSION project.yml
+      - name: Wygeneruj projekt
+        script: xcodegen generate
+      - name: Ustaw podpisywanie
+        script: xcode-project use-profiles
+      - name: Zbuduj IPA
+        script: |
+          xcode-project build-ipa \
+            --project AppSpace.xcodeproj \
+            --scheme AppSpace
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

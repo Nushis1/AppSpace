@@ -1,0 +1,61 @@
+name: AppSpace
+options:
+  bundleIdPrefix: pl.appspace
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  AppSpace:
+    type: application
+    platform: iOS
+    sources:
+      - AppSpace
+    info:
+      path: AppSpace/Info.plist
+      properties:
+        CFBundleDisplayName: AppSpace
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+        # Strony w instancjach mogą prosić o te uprawnienia; bez opisów iOS zabija aplikację.
+        NSCameraUsageDescription: Strony otwarte w instancjach mogą używać aparatu, np. do połączeń wideo.
+        NSMicrophoneUsageDescription: Strony otwarte w instancjach mogą używać mikrofonu, np. do połączeń.
+        NSLocationWhenInUseUsageDescription: Strony otwarte w instancjach mogą prosić o Twoją lokalizację.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.appspace.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+  AppSpaceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AppSpaceTests
+    dependencies:
+      - target: AppSpace
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.appspace.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  AppSpace:
+    build:
+      targets:
+        AppSpace: all
+        AppSpaceTests: [test]
+    test:
+      targets:
+        - AppSpaceTests
