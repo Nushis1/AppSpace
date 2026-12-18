@@ -29,10 +29,9 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
-        # Strony w instancjach mogą prosić o te uprawnienia; bez opisów iOS zabija aplikację.
-        NSCameraUsageDescription: Strony otwarte w instancjach mogą używać aparatu, np. do połączeń wideo.
-        NSMicrophoneUsageDescription: Strony otwarte w instancjach mogą używać mikrofonu, np. do połączeń.
-        NSLocationWhenInUseUsageDescription: Strony otwarte w instancjach mogą prosić o Twoją lokalizację.
+        NSCameraUsageDescription: Websites opened in instances can use the camera, for example for video calls.
+        NSMicrophoneUsageDescription: Websites opened in instances can use the microphone, for example for calls.
+        NSLocationWhenInUseUsageDescription: Websites opened in instances can request your location.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.appspace.app

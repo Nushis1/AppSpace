@@ -1,9 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Jedna niezależna instancja aplikacji webowej.
-/// Dane (ciasteczka, localStorage, IndexedDB, cache) żyją w osobnym
-/// `WKWebsiteDataStore(forIdentifier: id)`, więc żadna instancja nie widzi danych innej.
 @Model
 final class AppInstance {
     @Attribute(.unique) var id: UUID
@@ -14,7 +11,6 @@ final class AppInstance {
     var createdAt: Date
     var lastOpenedAt: Date?
     var resetCount: Int
-    /// Ostatnio odwiedzony adres - instancja wznawia pracę tam, gdzie skończyła.
     var lastURLString: String?
 
     init(
@@ -23,40 +19,34 @@ final class AppInstance {
         symbol: String = "globe",
         tintHex: String = "#5E5CE6"
     ) {
-        self.id = UUID()
+        id = UUID()
         self.name = name
         self.urlString = urlString
         self.symbol = symbol
         self.tintHex = tintHex
-        self.createdAt = .now
-        self.lastOpenedAt = nil
-        self.resetCount = 0
-        self.lastURLString = nil
+        createdAt = .now
+        lastOpenedAt = nil
+        resetCount = 0
+        lastURLString = nil
     }
 
     var url: URL? { URL(string: urlString) }
-    var host: String { url?.host(percentEncoded: false)?.replacingOccurrences(of: "www.", with: "") ?? urlString }
+
+    var host: String {
+        guard let host = url?.host(percentEncoded: false) else { return urlString }
+        return String(host.trimmingPrefix("www."))
+    }
+
     var tint: Color { Color(hex: tintHex) }
 
-    /// Adres, od którego startuje instancja: ostatni odwiedzony albo adres bazowy.
     var startURL: URL? {
-        if let last = lastURLString.flatMap(URL.init(string:)),
-           ["http", "https"].contains(last.scheme?.lowercased()) {
+        if let lastURLString, let last = URL(string: lastURLString), Self.isWebURL(last) {
             return last
         }
         return url
     }
-}
 
-extension Color {
-    init(hex: String) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var value: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&value)
-        self.init(
-            red: Double((value >> 16) & 0xFF) / 255,
-            green: Double((value >> 8) & 0xFF) / 255,
-            blue: Double(value & 0xFF) / 255
-        )
+    static func isWebURL(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased())
     }
 }

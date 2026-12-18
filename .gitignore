@@ -3,6 +3,5 @@ build/
 DerivedData/
 *.xcuserstate
 xcuserdata/
-# generowane przez XcodeGen
 AppSpace.xcodeproj/
 AppSpace/Info.plist

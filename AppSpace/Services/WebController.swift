@@ -1,98 +1,94 @@
 import Observation
-import SwiftUI
 import WebKit
 
-/// Właściciel WKWebView jednej instancji + stan nawigacji obserwowany przez SwiftUI.
-/// Nie dotyka modelu SwiftData - dostaje tylko identyfikator i adres startowy,
-/// dzięki czemu usunięcie instancji nie może go wywrócić.
 @MainActor
 @Observable
 final class WebController {
     let webView: WKWebView
 
-    var title = ""
-    var canGoBack = false
-    var canGoForward = false
-    var progress = 0.0
-    var isLoading = false
-    var currentURL: URL?
-    var errorMessage: String?
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var progress = 0.0
+    private(set) var isLoading = false
+    private(set) var currentURL: URL?
+    private(set) var errorMessage: String?
 
     @ObservationIgnored private let delegate = WebDelegate()
-    @ObservationIgnored private var observers: [NSKeyValueObservation] = []
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var failedURL: URL?
     @ObservationIgnored private let startURL: URL?
 
     init(instanceID: UUID, startURL: URL?) {
         self.startURL = startURL
 
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = InstanceStorage.dataStore(for: instanceID)
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
-        // Część serwisów serwuje uproszczoną wersję, gdy brakuje tokenu Safari w User-Agent.
-        config.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = InstanceStorage.dataStore(for: instanceID)
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
 
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.allowsBackForwardNavigationGestures = true
-        view.allowsLinkPreview = true
-        view.navigationDelegate = delegate
-        view.uiDelegate = delegate
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.allowsBackForwardNavigationGestures = true
+        webView.allowsLinkPreview = true
+        webView.navigationDelegate = delegate
+        webView.uiDelegate = delegate
         #if DEBUG
-        view.isInspectable = true
+        webView.isInspectable = true
         #endif
-        webView = view
 
         delegate.onError = { [weak self] message, url in
             self?.errorMessage = message
             if message != nil { self?.failedURL = url }
         }
 
-        let sync: @Sendable () -> Void = { [weak self] in
-            Task { @MainActor in self?.sync() }
-        }
-        observers = [
-            view.observe(\.estimatedProgress) { _, _ in sync() },
-            view.observe(\.title) { _, _ in sync() },
-            view.observe(\.url) { _, _ in sync() },
-            view.observe(\.canGoBack) { _, _ in sync() },
-            view.observe(\.canGoForward) { _, _ in sync() },
-            view.observe(\.isLoading) { _, _ in sync() },
-        ]
+        observeWebView()
 
         if let startURL {
-            view.load(URLRequest(url: startURL))
+            webView.load(URLRequest(url: startURL))
         }
     }
 
-    private func sync() {
-        title = webView.title ?? ""
-        currentURL = webView.url
-        canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
-        progress = webView.estimatedProgress
-        isLoading = webView.isLoading
+    func goBack() {
+        webView.goBack()
     }
 
-    func goBack() { webView.goBack() }
-    func goForward() { webView.goForward() }
+    func goForward() {
+        webView.goForward()
+    }
 
     func reload() {
-        if errorMessage != nil { retry() } else { webView.reload() }
+        if errorMessage == nil {
+            webView.reload()
+        } else {
+            retry()
+        }
     }
 
-    /// Ponawia nieudane ładowanie (np. po powrocie sieci).
     func retry() {
         errorMessage = nil
         if let url = failedURL ?? webView.url ?? startURL {
             webView.load(URLRequest(url: url))
         }
     }
-}
 
-struct WebContainer: UIViewRepresentable {
-    let webView: WKWebView
+    private func observeWebView() {
+        let refresh: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in self?.refresh() }
+        }
+        observations = [
+            webView.observe(\.estimatedProgress) { _, _ in refresh() },
+            webView.observe(\.url) { _, _ in refresh() },
+            webView.observe(\.canGoBack) { _, _ in refresh() },
+            webView.observe(\.canGoForward) { _, _ in refresh() },
+            webView.observe(\.isLoading) { _, _ in refresh() },
+        ]
+    }
 
-    func makeUIView(context: Context) -> WKWebView { webView }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    private func refresh() {
+        currentURL = webView.url
+        canGoBack = webView.canGoBack
+        canGoForward = webView.canGoForward
+        progress = webView.estimatedProgress
+        isLoading = webView.isLoading
+    }
 }
