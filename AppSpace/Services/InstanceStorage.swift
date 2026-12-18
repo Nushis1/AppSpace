@@ -20,11 +20,4 @@ enum InstanceStorage {
         await reset(id: id)
         try? await WKWebsiteDataStore.remove(forIdentifier: id)
     }
-
-    @MainActor
-    static func removeOrphans(keeping known: Set<UUID>) async {
-        for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !known.contains(id) {
-            await destroy(id: id)
-        }
-    }
 }

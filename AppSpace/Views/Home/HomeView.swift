@@ -42,9 +42,6 @@ struct HomeView: View {
             .sheet(isPresented: $isAdding) {
                 AddInstanceView()
             }
-            .task {
-                await InstanceStorage.removeOrphans(keeping: Set(instances.map(\.id)))
-            }
             .alert("Rename", isPresented: $isRenaming) {
                 TextField("Name", text: $draftName)
                 Button("Cancel", role: .cancel) {}
